@@ -1,0 +1,73 @@
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
+
+:root {
+  --ink: #0b1f2a;
+  --paper: #f7f4eb;
+  --panel: #fbfcf9;
+  --canvas: #edf1f1;
+  --orange: #f25c2a;
+  --teal: #2fa695;
+  --teal-dark: #176a61;
+  --muted: #65767d;
+  --line: #cfd7d7;
+  --line-strong: #aab8bb;
+  --rail-text: #dbe3e5;
+  --display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --body: 'IBM Plex Sans', system-ui, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --short-shadow: 0 1px 1px rgba(11, 31, 42, 0.04), 0 5px 18px rgba(11, 31, 42, 0.045);
+
+  color: var(--ink);
+  background: var(--canvas);
+  font: 400 14px/1.45 var(--body);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  min-height: 100%;
+  background: var(--canvas);
+}
+
+body {
+  min-width: 320px;
+  min-height: 100svh;
+  margin: 0;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+button,
+a,
+input,
+select {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 2px;
+}
+
+::selection {
+  color: white;
+  background: var(--teal-dark);
+}
+
+#root {
+  min-height: 100svh;
+}

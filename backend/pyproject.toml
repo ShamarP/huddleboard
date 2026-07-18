@@ -1,0 +1,20 @@
+[project]
+name = "huddleboard-api"
+version = "0.1.0"
+description = "Fantasy football rankings and trade intelligence API"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.139.2",
+    "nflreadpy>=0.1.5",
+    "polars>=1.42.1",
+    "uvicorn[standard]>=0.51.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.7.0",
+    "pytest>=9.1.1",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
