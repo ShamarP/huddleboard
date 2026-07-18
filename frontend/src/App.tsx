@@ -1,6 +1,7 @@
 import {
   ArrowLeftRight,
   ClipboardList,
+  ChartNoAxesCombined,
   Database,
   Radio,
   UserRoundSearch,
@@ -11,10 +12,11 @@ import { getMeta } from './api'
 import './App.css'
 import { DraftBoard } from './components/DraftBoard'
 import { PlayerFinder } from './components/PlayerFinder'
+import { StatsExplorer } from './components/StatsExplorer'
 import { TradeLab } from './components/TradeLab'
 import type { MetaResponse } from './types'
 
-type View = 'draft' | 'trade' | 'finder'
+type View = 'draft' | 'trade' | 'finder' | 'stats'
 
 const navigation: {
   id: View
@@ -25,6 +27,7 @@ const navigation: {
   { id: 'draft', label: 'Draft board', note: 'Rank and queue', icon: ClipboardList },
   { id: 'trade', label: 'Trade lab', note: 'Compare assets', icon: ArrowLeftRight },
   { id: 'finder', label: 'Player finder', note: 'Search the field', icon: UserRoundSearch },
+  { id: 'stats', label: 'Stats room', note: 'Ten-year archive', icon: ChartNoAxesCombined },
 ]
 
 function App() {
@@ -117,6 +120,7 @@ function App() {
           {view === 'draft' && <DraftBoard />}
           {view === 'trade' && <TradeLab />}
           {view === 'finder' && <PlayerFinder />}
+          {view === 'stats' && <StatsExplorer />}
         </main>
 
         <footer className="app-footer">

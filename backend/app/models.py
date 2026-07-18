@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -68,3 +68,110 @@ class MetaResponse(BaseModel):
     player_count: int
     formats: list[Format]
     sources: list[SourceInfo]
+
+
+class HistoricalPlayer(BaseModel):
+    player_id: str
+    name: str
+    position: str
+    team: str | None
+    headshot_url: str | None
+    first_season: int
+    last_season: int
+    games: int
+    passing_yards: int
+    rushing_yards: int
+    receiving_yards: int
+    total_touchdowns: int
+    field_goals_made: int
+
+
+class HistoricalPlayerPage(BaseModel):
+    items: list[HistoricalPlayer]
+    total: int
+    start_season: int
+    end_season: int
+
+
+class WeeklyPlayerStats(BaseModel):
+    season: int
+    week: int
+    season_type: str
+    game_id: str
+    team: str | None
+    opponent_team: str | None
+    stats: dict[str, Any]
+
+
+class PlayerHistoryResponse(BaseModel):
+    player_id: str
+    name: str
+    position: str
+    headshot_url: str | None
+    seasons: list[int]
+    fields: list[str]
+    totals: dict[str, float]
+    weeks: list[WeeklyPlayerStats]
+
+
+class DefenseSummary(BaseModel):
+    team: str
+    season: int
+    games: int
+    sacks: float
+    takeaways: int
+    touchdowns: int
+    average_points_allowed: float
+    average_yards_allowed: float
+
+
+class DefenseSummaryPage(BaseModel):
+    items: list[DefenseSummary]
+    season: int
+
+
+class WeeklyDefenseStats(BaseModel):
+    season: int
+    week: int
+    season_type: str
+    game_id: str
+    team: str
+    opponent_team: str
+    opponent_score: int
+    passing_yards_allowed: float
+    rushing_yards_allowed: float
+    total_yards_allowed: float
+    sacks: float
+    interceptions: int
+    forced_fumbles: int
+    fumble_recoveries: int
+    takeaways: int
+    defensive_tds: int
+    special_teams_tds: int
+    safeties: int
+
+
+class DefenseHistoryResponse(BaseModel):
+    team: str
+    seasons: list[int]
+    totals: dict[str, float]
+    weeks: list[WeeklyDefenseStats]
+
+
+class DatasetStatus(BaseModel):
+    dataset: str
+    table_name: str
+    row_count: int
+    min_season: int | None
+    max_season: int | None
+    source_as_of: str
+    refreshed_at: str
+    parquet_path: str
+
+
+class DataStatusResponse(BaseModel):
+    database_path: str
+    database_size_bytes: int
+    history_start_season: int
+    history_end_season: int
+    datasets: list[DatasetStatus]

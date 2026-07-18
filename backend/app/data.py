@@ -4,7 +4,6 @@ from datetime import UTC, datetime
 from threading import RLock
 from time import monotonic
 
-import nflreadpy as nfl
 import polars as pl
 
 from app.models import (
@@ -17,12 +16,9 @@ from app.models import (
     TradeResult,
     TradeSide,
 )
+from app.warehouse import warehouse
 
 
-DYNASTY_VALUES_URL = (
-    "https://raw.githubusercontent.com/dynastyprocess/data/master/"
-    "files/values-players.csv"
-)
 CACHE_TTL_SECONDS = 6 * 60 * 60
 FORMAT_PAGES: dict[Format, tuple[str, str | None]] = {
     "redraft": ("redraft-overall", None),
@@ -66,8 +62,7 @@ class PlayerDataStore:
                 ) from exc
 
     def _load(self) -> None:
-        rankings = nfl.load_ff_rankings()
-        values = pl.read_csv(DYNASTY_VALUES_URL, null_values=["NA", ""])
+        rankings, values, _player_ids = warehouse.load_market_data()
 
         value_columns = values.select(
             pl.col("fp_id").cast(pl.Utf8),
