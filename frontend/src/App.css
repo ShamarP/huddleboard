@@ -1398,6 +1398,271 @@ main {
   font: 700 21px/1 var(--display);
 }
 
+.analytics-deck {
+  background: #e9eeec;
+  border-top: 1px solid #07141b;
+  border-bottom: 1px solid var(--line);
+}
+
+.analytics-header {
+  min-height: 82px;
+  padding: 13px 15px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  background:
+    linear-gradient(100deg, rgba(47, 166, 149, 0.08), transparent 42%),
+    var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+
+.analytics-header > div:first-child > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--orange);
+  font: 700 8px/1 var(--mono);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.analytics-header h3 {
+  margin: 6px 0 0;
+  color: var(--ink);
+  font: 800 23px/0.95 var(--display);
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+
+.analytics-header p {
+  margin: 7px 0 0;
+  color: var(--muted);
+  font: 500 8px/1.35 var(--mono);
+}
+
+.analytics-lens {
+  flex: 0 0 auto;
+  display: flex;
+  background: #e8edeb;
+  border: 1px solid #d1d9d6;
+}
+
+.analytics-lens button {
+  min-width: 94px;
+  min-height: 33px;
+  padding: 0 11px;
+  color: #738187;
+  background: transparent;
+  border: 0;
+  font: 600 8px/1 var(--mono);
+  cursor: pointer;
+}
+
+.analytics-lens button.active {
+  color: var(--paper);
+  background: var(--ink);
+  box-shadow: 0 3px 10px rgba(11, 31, 42, 0.16);
+}
+
+.analytics-chart-grid {
+  padding: 12px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.analytics-chart-grid > :first-child {
+  grid-column: 1 / -1;
+}
+
+.football-chart-card {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  background: var(--panel);
+  border: 1px solid #cbd4d2;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+.football-chart-card figcaption {
+  min-height: 72px;
+  padding: 11px 12px 9px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  background: rgba(251, 252, 249, 0.96);
+  border-bottom: 1px solid #dce2df;
+}
+
+.football-chart-card figcaption > div:first-child {
+  min-width: 0;
+}
+
+.football-chart-card figcaption > div:first-child > span {
+  color: var(--teal-dark);
+  font: 700 7px/1 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.football-chart-card h3 {
+  margin: 5px 0 0;
+  color: var(--ink);
+  font: 800 20px/0.95 var(--display);
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+
+.football-chart-card figcaption p {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font: 500 7px/1.35 var(--mono);
+}
+
+.chart-legend {
+  max-width: 46%;
+  display: flex;
+  justify-content: flex-end;
+  gap: 7px 10px;
+  flex-wrap: wrap;
+}
+
+.chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #6f7f84;
+  font: 600 7px/1 var(--mono);
+  white-space: nowrap;
+}
+
+.chart-legend span::before {
+  width: 8px;
+  height: 3px;
+  flex: 0 0 auto;
+  background: var(--legend-color);
+  content: '';
+}
+
+.football-chart-stage {
+  min-width: 0;
+  min-height: 250px;
+  position: relative;
+  background:
+    repeating-linear-gradient(90deg, transparent 0, transparent calc(10% - 1px), rgba(23, 106, 97, 0.035) calc(10% - 1px), rgba(23, 106, 97, 0.035) 10%),
+    linear-gradient(#f7f9f6, #eef3f0);
+}
+
+.football-chart-stage svg {
+  width: 100%;
+  height: 250px;
+  display: block;
+  overflow: visible;
+}
+
+.chart-grid line {
+  stroke: #ccd7d3;
+  stroke-dasharray: 2 4;
+  stroke-width: 1;
+}
+
+.chart-grid text,
+.chart-x-label,
+.chart-axis-label {
+  fill: #7c8b8e;
+  font: 600 9px/1 var(--mono);
+}
+
+.chart-axis-label {
+  fill: #98a5a7;
+  font-size: 7px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.chart-line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.2;
+  vector-effect: non-scaling-stroke;
+}
+
+.chart-line-secondary {
+  stroke-dasharray: 4 5;
+  stroke-width: 1.4;
+}
+
+.chart-point {
+  stroke: var(--panel);
+  stroke-width: 1.5;
+  transition: r 120ms ease;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.chart-bar {
+  opacity: 0.88;
+  transition: opacity 120ms ease;
+}
+
+.chart-hit-target {
+  fill: transparent;
+  cursor: crosshair;
+  outline: none;
+}
+
+.chart-hit-target:focus-visible {
+  fill: rgba(242, 92, 42, 0.06);
+  stroke: var(--orange);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.chart-tooltip > line {
+  stroke: var(--orange);
+  stroke-dasharray: 3 3;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.chart-tooltip > rect {
+  fill: var(--ink);
+  stroke: #34515c;
+  stroke-width: 1;
+  rx: 1px;
+}
+
+.chart-tooltip text {
+  fill: #c6d2d5;
+  font: 500 8px/1 var(--mono);
+}
+
+.chart-tooltip .chart-tooltip-title {
+  fill: var(--paper);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.chart-plot-border {
+  fill: none;
+  stroke: rgba(11, 31, 42, 0.08);
+  stroke-width: 1;
+  pointer-events: none;
+  vector-effect: non-scaling-stroke;
+}
+
+.chart-empty {
+  min-height: 250px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font: 500 9px/1.4 var(--mono);
+}
+
 .history-table-wrap {
   max-height: 420px;
   overflow: auto;
@@ -1974,6 +2239,36 @@ main {
 
   .history-profile {
     align-items: flex-start;
+  }
+
+  .analytics-header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .analytics-lens {
+    width: 100%;
+  }
+
+  .analytics-lens button {
+    flex: 1;
+  }
+
+  .analytics-chart-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .analytics-chart-grid > :first-child {
+    grid-column: auto;
+  }
+
+  .football-chart-card figcaption {
+    flex-direction: column;
+  }
+
+  .chart-legend {
+    max-width: none;
+    justify-content: flex-start;
   }
   .app-footer {
     padding-block: 13px;

@@ -8,9 +8,11 @@ import {
   getPlayerHistory,
   searchHistoricalPlayers,
 } from '../api'
+import { DefenseAnalytics, PlayerAnalytics } from './charts/StatsCharts'
 import type {
   DataStatusResponse,
   DefenseHistoryResponse,
+  WeeklyDefenseStats,
   DefenseSummary,
   HistoricalPlayer,
   PlayerHistoryResponse,
@@ -46,6 +48,7 @@ export function StatsExplorer() {
   const [defenses, setDefenses] = useState<DefenseSummary[]>([])
   const [selectedTeam, setSelectedTeam] = useState<string | null>(null)
   const [defenseHistory, setDefenseHistory] = useState<DefenseHistoryResponse | null>(null)
+  const [selectedDefenseWeek, setSelectedDefenseWeek] = useState<WeeklyDefenseStats | null>(null)
   const [status, setStatus] = useState<DataStatusResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -84,13 +87,12 @@ export function StatsExplorer() {
   useEffect(() => {
     if (mode !== 'players' || !selectedPlayerId) return
     const controller = new AbortController()
+    setHistory(null)
+    setSelectedWeek(null)
     setLoading(true)
     setError(null)
-    getPlayerHistory(selectedPlayerId, playerSeason, controller.signal)
-      .then((response) => {
-        setHistory(response)
-        setSelectedWeek(response.weeks[0] ?? null)
-      })
+    getPlayerHistory(selectedPlayerId, null, controller.signal)
+      .then(setHistory)
       .catch((reason: unknown) => {
         if (!controller.signal.aborted) {
           setError(reason instanceof Error ? reason.message : 'Weekly history could not be loaded.')
@@ -100,7 +102,14 @@ export function StatsExplorer() {
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [mode, selectedPlayerId, playerSeason])
+  }, [mode, selectedPlayerId])
+  useEffect(() => {
+    if (!history) return
+    setSelectedWeek(
+      history.weeks.find((week) => playerSeason === null || week.season === playerSeason) ?? null,
+    )
+  }, [history, playerSeason])
+
 
   useEffect(() => {
     if (mode !== 'defenses') return
@@ -130,7 +139,9 @@ export function StatsExplorer() {
   useEffect(() => {
     if (mode !== 'defenses' || !selectedTeam) return
     const controller = new AbortController()
-    getDefenseHistory(selectedTeam, defenseSeason, controller.signal)
+    setDefenseHistory(null)
+    setSelectedDefenseWeek(null)
+    getDefenseHistory(selectedTeam, null, controller.signal)
       .then(setDefenseHistory)
       .catch((reason: unknown) => {
         if (!controller.signal.aborted) {
@@ -138,14 +149,45 @@ export function StatsExplorer() {
         }
       })
     return () => controller.abort()
-  }, [mode, selectedTeam, defenseSeason])
+  }, [mode, selectedTeam])
+  const playerWeeks = useMemo(
+    () => history?.weeks.filter(
+      (week) => playerSeason === null || week.season === playerSeason,
+    ) ?? [],
+    [history, playerSeason],
+  )
+  const playerTotals = useMemo(
+    () => playerWeeks.reduce(
+      (totals, week) => {
+        totals.touchdowns +=
+          statNumber(week.stats, 'passing_tds') +
+          statNumber(week.stats, 'rushing_tds') +
+          statNumber(week.stats, 'receiving_tds') +
+          statNumber(week.stats, 'special_teams_tds')
+        totals.passingYards += statNumber(week.stats, 'passing_yards')
+        totals.rushingYards += statNumber(week.stats, 'rushing_yards')
+        totals.receivingYards += statNumber(week.stats, 'receiving_yards')
+        totals.fieldGoals += statNumber(week.stats, 'fg_made')
+        return totals
+      },
+      {
+        touchdowns: 0,
+        passingYards: 0,
+        rushingYards: 0,
+        receivingYards: 0,
+        fieldGoals: 0,
+      },
+    ),
+    [playerWeeks],
+  )
+  const defenseWeeks = useMemo(
+    () => defenseHistory?.weeks.filter((week) => week.season === defenseSeason) ?? [],
+    [defenseHistory, defenseSeason],
+  )
+  useEffect(() => {
+    setSelectedDefenseWeek(defenseWeeks[0] ?? null)
+  }, [defenseWeeks])
 
-  const playerTouchdowns = history
-    ? (history.totals.passing_tds ?? 0) +
-      (history.totals.rushing_tds ?? 0) +
-      (history.totals.receiving_tds ?? 0) +
-      (history.totals.special_teams_tds ?? 0)
-    : 0
   const selectedDefense = useMemo(
     () => defenses.find((defense) => defense.team === selectedTeam) ?? null,
     [defenses, selectedTeam],
@@ -244,23 +286,25 @@ export function StatsExplorer() {
                     <div>
                       <span className="eyebrow">{history.position} // {playerSeason ?? 'Full decade'}</span>
                       <h2>{history.name}</h2>
-                      <p>{history.weeks.length} weekly appearances · {history.fields.length} recorded stat fields</p>
+                      <p>{playerWeeks.length} weekly appearances · {history.fields.length} recorded stat fields</p>
                     </div>
                   </div>
 
                   <div className="stat-scoreboard">
-                    <div><span>Touchdowns</span><strong>{playerTouchdowns.toLocaleString()}</strong></div>
-                    <div><span>Pass yards</span><strong>{(history.totals.passing_yards ?? 0).toLocaleString()}</strong></div>
-                    <div><span>Rush yards</span><strong>{(history.totals.rushing_yards ?? 0).toLocaleString()}</strong></div>
-                    <div><span>Rec yards</span><strong>{(history.totals.receiving_yards ?? 0).toLocaleString()}</strong></div>
-                    <div><span>Field goals</span><strong>{(history.totals.fg_made ?? 0).toLocaleString()}</strong></div>
+                    <div><span>Touchdowns</span><strong>{playerTotals.touchdowns.toLocaleString()}</strong></div>
+                    <div><span>Pass yards</span><strong>{playerTotals.passingYards.toLocaleString()}</strong></div>
+                    <div><span>Rush yards</span><strong>{playerTotals.rushingYards.toLocaleString()}</strong></div>
+                    <div><span>Rec yards</span><strong>{playerTotals.receivingYards.toLocaleString()}</strong></div>
+                    <div><span>Field goals</span><strong>{playerTotals.fieldGoals.toLocaleString()}</strong></div>
                   </div>
+
+                  <PlayerAnalytics history={history} season={playerSeason} onWeekSelect={setSelectedWeek} />
 
                   <div className="history-table-wrap">
                     <table className="history-table">
                       <thead><tr><th>Week</th><th>Opp</th><th>Pass YD</th><th>Pass TD</th><th>Rush YD</th><th>Rush TD</th><th>REC</th><th>Rec YD</th><th>Rec TD</th><th>FG</th><th>PPR</th></tr></thead>
                       <tbody>
-                        {history.weeks.map((week) => (
+                        {playerWeeks.map((week) => (
                           <tr key={week.game_id} className={selectedWeek?.game_id === week.game_id ? 'active' : ''}>
                             <td><button type="button" onClick={() => setSelectedWeek(week)}>{week.season} · W{week.week}</button></td>
                             <td>{week.opponent_team ?? '—'}</td>
@@ -336,10 +380,27 @@ export function StatsExplorer() {
                     <div><span>Def/ST TD</span><strong>{selectedDefense.touchdowns}</strong></div>
                     <div><span>Pts allowed</span><strong>{selectedDefense.average_points_allowed.toFixed(1)}</strong></div>
                   </div>
+
+                  <DefenseAnalytics history={defenseHistory} season={defenseSeason} onWeekSelect={setSelectedDefenseWeek} />
                   <div className="history-table-wrap">
                     <table className="history-table defense-history-table">
                       <thead><tr><th>Week</th><th>Opp</th><th>Score</th><th>Pass YD</th><th>Rush YD</th><th>Sacks</th><th>INT</th><th>FF</th><th>REC</th><th>TD</th></tr></thead>
-                      <tbody>{defenseHistory.weeks.map((week) => <tr key={week.game_id}><td>{week.season} · W{week.week}</td><td>{week.opponent_team}</td><td>{week.opponent_score}</td><td>{week.passing_yards_allowed.toFixed(0)}</td><td>{week.rushing_yards_allowed.toFixed(0)}</td><td>{week.sacks.toFixed(0)}</td><td>{week.interceptions}</td><td>{week.forced_fumbles}</td><td>{week.fumble_recoveries}</td><td>{week.defensive_tds + week.special_teams_tds}</td></tr>)}</tbody>
+                      <tbody>
+                        {defenseWeeks.map((week) => (
+                          <tr key={week.game_id} className={selectedDefenseWeek?.game_id === week.game_id ? 'active' : ''}>
+                            <td><button type="button" onClick={() => setSelectedDefenseWeek(week)}>{week.season} · W{week.week}</button></td>
+                            <td>{week.opponent_team}</td>
+                            <td>{week.opponent_score}</td>
+                            <td>{week.passing_yards_allowed.toFixed(0)}</td>
+                            <td>{week.rushing_yards_allowed.toFixed(0)}</td>
+                            <td>{week.sacks.toFixed(0)}</td>
+                            <td>{week.interceptions}</td>
+                            <td>{week.forced_fumbles}</td>
+                            <td>{week.fumble_recoveries}</td>
+                            <td>{week.defensive_tds + week.special_teams_tds}</td>
+                          </tr>
+                        ))}
+                      </tbody>
                     </table>
                   </div>
                 </>
