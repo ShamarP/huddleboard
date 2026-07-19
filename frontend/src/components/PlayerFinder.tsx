@@ -1,8 +1,9 @@
 import { Search, SlidersHorizontal } from 'lucide-react'
 import { useState } from 'react'
 
-import type { BoardSort, Format } from '../types'
+import type { BoardSort, Format, Player } from '../types'
 import { usePlayers } from '../usePlayers'
+import { PlayerCard } from './PlayerCard'
 import { PlayerTable } from './PlayerTable'
 
 const formats: { value: Format; label: string }[] = [
@@ -18,12 +19,16 @@ export function PlayerFinder() {
   const [position, setPosition] = useState('ALL')
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState<BoardSort>('rank')
+  const [cardPlayer, setCardPlayer] = useState<Player | null>(null)
   const showValue = format.startsWith('dynasty')
   const { data, error, loading } = usePlayers({
     format,
     position,
     search,
-    sort: sort === 'value' && !showValue ? 'rank' : sort,
+    sort:
+      (sort === 'value' && !showValue) || (sort === 'adp' && format !== 'redraft')
+        ? 'rank'
+        : sort,
     limit: 200,
   })
 
@@ -72,6 +77,7 @@ export function PlayerFinder() {
           <select value={sort} onChange={(event) => setSort(event.target.value as BoardSort)}>
             <option value="rank">Consensus rank</option>
             <option value="uncertainty">Expert disagreement</option>
+            {format === 'redraft' && <option value="adp">ADP edge (falls to you)</option>}
             {showValue && <option value="value">Market value</option>}
           </select>
         </label>
@@ -86,9 +92,18 @@ export function PlayerFinder() {
         {loading && !data ? (
           <div className="loading-board" aria-label="Loading players" />
         ) : (
-          <PlayerTable players={data?.items ?? []} showValue={showValue} />
+          <PlayerTable
+            players={data?.items ?? []}
+            initialRows={80}
+            resetKey={`${format}:${position}:${sort}:${data?.total ?? 0}:${data?.items[0]?.id ?? ''}`}
+            showAdp={format === 'redraft'}
+            showValue={showValue}
+            onSelect={setCardPlayer}
+          />
         )}
       </div>
+
+      {cardPlayer && <PlayerCard player={cardPlayer} onClose={() => setCardPlayer(null)} />}
     </section>
   )
 }

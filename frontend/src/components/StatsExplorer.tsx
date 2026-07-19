@@ -20,7 +20,6 @@ import type {
 } from '../types'
 
 const positions = ['ALL', 'QB', 'RB', 'FB', 'WR', 'TE', 'K']
-const seasons = Array.from({ length: 10 }, (_, index) => 2025 - index)
 
 function statNumber(stats: Record<string, unknown>, field: string): number {
   const value = stats[field]
@@ -38,13 +37,14 @@ function displayStat(value: unknown): string {
 export function StatsExplorer() {
   const [mode, setMode] = useState<'players' | 'defenses'>('players')
   const [search, setSearch] = useState('')
+  const [settledSearch, setSettledSearch] = useState('')
   const [position, setPosition] = useState('ALL')
-  const [playerSeason, setPlayerSeason] = useState<number | null>(2025)
+  const [playerSeason, setPlayerSeason] = useState<number | null>(null)
   const [players, setPlayers] = useState<HistoricalPlayer[]>([])
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null)
   const [history, setHistory] = useState<PlayerHistoryResponse | null>(null)
   const [selectedWeek, setSelectedWeek] = useState<WeeklyPlayerStats | null>(null)
-  const [defenseSeason, setDefenseSeason] = useState(2025)
+  const [defenseSeason, setDefenseSeason] = useState<number | null>(null)
   const [defenses, setDefenses] = useState<DefenseSummary[]>([])
   const [selectedTeam, setSelectedTeam] = useState<string | null>(null)
   const [defenseHistory, setDefenseHistory] = useState<DefenseHistoryResponse | null>(null)
@@ -55,16 +55,36 @@ export function StatsExplorer() {
 
   useEffect(() => {
     const controller = new AbortController()
-    getDataStatus(controller.signal).then(setStatus).catch(() => undefined)
+    getDataStatus(controller.signal)
+      .then((response) => {
+        const currentDataset = response.datasets.find(
+          (dataset) =>
+            dataset.dataset === 'current_player_stats' &&
+            dataset.min_season === dataset.max_season &&
+            dataset.max_season !== null &&
+            dataset.max_season > response.history_end_season,
+        )
+        setStatus(response)
+        setPlayerSeason((current) =>
+          current ?? currentDataset?.max_season ?? response.history_end_season,
+        )
+        setDefenseSeason((current) => current ?? response.history_end_season)
+      })
+      .catch(() => undefined)
     return () => controller.abort()
   }, [])
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettledSearch(search), search.trim() ? 180 : 0)
+    return () => window.clearTimeout(timer)
+  }, [search])
 
   useEffect(() => {
     if (mode !== 'players') return
     const controller = new AbortController()
     setLoading(true)
     setError(null)
-    searchHistoricalPlayers(search, position, controller.signal)
+    searchHistoricalPlayers(settledSearch, position, controller.signal)
       .then((response) => {
         setPlayers(response.items)
         setSelectedPlayerId((current) =>
@@ -82,7 +102,7 @@ export function StatsExplorer() {
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [mode, search, position])
+  }, [mode, settledSearch, position])
 
   useEffect(() => {
     if (mode !== 'players' || !selectedPlayerId) return
@@ -112,7 +132,7 @@ export function StatsExplorer() {
 
 
   useEffect(() => {
-    if (mode !== 'defenses') return
+    if (mode !== 'defenses' || defenseSeason === null) return
     const controller = new AbortController()
     setLoading(true)
     setError(null)
@@ -195,12 +215,34 @@ export function StatsExplorer() {
   const playerStatsDataset = status?.datasets.find(
     (dataset) => dataset.dataset === 'weekly_player_stats',
   )
+  const historySeasons = status
+    ? Array.from(
+        { length: status.history_end_season - status.history_start_season + 1 },
+        (_, index) => status.history_end_season - index,
+      )
+    : []
+  const currentPlayerDataset = status?.datasets.find(
+    (dataset) =>
+      dataset.dataset === 'current_player_stats' &&
+      dataset.min_season === dataset.max_season &&
+      dataset.max_season !== null &&
+      dataset.max_season > status.history_end_season,
+  )
+  const currentPlayerSeason = currentPlayerDataset?.max_season
+  const playerSeasons =
+    currentPlayerSeason === null || currentPlayerSeason === undefined
+      ? historySeasons
+      : [currentPlayerSeason, ...historySeasons]
 
   return (
     <section className="view-stack" aria-labelledby="stats-title">
       <div className="view-heading">
         <div>
-          <span className="eyebrow">2016—2025 archive</span>
+          <span className="eyebrow">
+            {status
+              ? `${status.history_start_season}—${Math.max(...playerSeasons)} archive`
+              : 'Season archive'}
+          </span>
           <h1 id="stats-title">Stats room</h1>
           <p>Every weekly nflverse stat line, stored locally and ready to inspect.</p>
         </div>
@@ -217,12 +259,12 @@ export function StatsExplorer() {
       <div className="local-data-strip">
         <Database size={17} />
         <span>
-          <strong>{playerStatsDataset?.row_count.toLocaleString() ?? '182,252'}</strong>
+          <strong>{playerStatsDataset?.row_count.toLocaleString() ?? '—'}</strong>
           weekly player records saved locally
         </span>
         <i />
-        <span>{status?.database_path ?? 'data/huddleboard.duckdb'}</span>
-        <span>{status ? `${(status.database_size_bytes / 1_048_576).toFixed(1)} MB` : 'Local DuckDB'}</span>
+        <span>{status?.database_path ?? 'Loading data status…'}</span>
+        <span>{status ? `${(status.database_size_bytes / 1_048_576).toFixed(1)} MB` : '—'}</span>
       </div>
 
       {error && <div className="error-banner">{error}</div>}
@@ -248,7 +290,7 @@ export function StatsExplorer() {
                 onChange={(event) => setPlayerSeason(event.target.value === 'ALL' ? null : Number(event.target.value))}
               >
                 <option value="ALL">Full decade</option>
-                {seasons.map((season) => <option key={season} value={season}>{season}</option>)}
+                {playerSeasons.map((season) => <option key={season} value={season}>{season}</option>)}
               </select>
             </label>
           </div>
@@ -351,8 +393,13 @@ export function StatsExplorer() {
             <div><Shield size={18} /><span>Defense totals use final opponent score plus nflverse team statistics.</span></div>
             <label className="select-field">
               <span>Season</span>
-              <select value={defenseSeason} onChange={(event) => setDefenseSeason(Number(event.target.value))}>
-                {seasons.map((season) => <option key={season} value={season}>{season}</option>)}
+              <select
+                value={defenseSeason ?? ''}
+                disabled={defenseSeason === null}
+                onChange={(event) => setDefenseSeason(Number(event.target.value))}
+              >
+                {defenseSeason === null && <option value="">Loading seasons…</option>}
+                {historySeasons.map((season) => <option key={season} value={season}>{season}</option>)}
               </select>
             </label>
           </div>
@@ -368,7 +415,7 @@ export function StatsExplorer() {
               ))}
             </aside>
             <div className="history-detail defense-detail">
-              {defenseHistory && selectedDefense ? (
+              {defenseSeason !== null && defenseHistory && selectedDefense ? (
                 <>
                   <div className="history-profile defense-profile">
                     <div className="defense-shield"><Shield size={28} /></div>

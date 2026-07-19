@@ -16,12 +16,21 @@ export function usePlayers(options: Options) {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const { format, position, search, sort, limit } = options
+  const [settledSearch, setSettledSearch] = useState(search)
+
+  useEffect(() => {
+    const timer = window.setTimeout(
+      () => setSettledSearch(search),
+      search?.trim() ? 180 : 0,
+    )
+    return () => window.clearTimeout(timer)
+  }, [search])
 
   useEffect(() => {
     const controller = new AbortController()
     setLoading(true)
     setError(null)
-    getPlayers({ format, position, search, sort, limit }, controller.signal)
+    getPlayers({ format, position, search: settledSearch, sort, limit }, controller.signal)
       .then(setData)
       .catch((reason: unknown) => {
         if (!controller.signal.aborted) {
@@ -33,7 +42,7 @@ export function usePlayers(options: Options) {
       })
 
     return () => controller.abort()
-  }, [format, position, search, sort, limit])
+  }, [format, position, settledSearch, sort, limit])
 
   return { data, error, loading }
 }

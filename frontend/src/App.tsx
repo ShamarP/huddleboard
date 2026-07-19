@@ -1,22 +1,26 @@
 import {
   ArrowLeftRight,
+  Calculator,
   ClipboardList,
   ChartNoAxesCombined,
   Database,
   Radio,
   UserRoundSearch,
+  Users,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import { getMeta } from './api'
 import './App.css'
 import { DraftBoard } from './components/DraftBoard'
+import { LeagueHub } from './components/LeagueHub'
 import { PlayerFinder } from './components/PlayerFinder'
+import { ScoringLab } from './components/ScoringLab'
 import { StatsExplorer } from './components/StatsExplorer'
 import { TradeLab } from './components/TradeLab'
 import type { MetaResponse } from './types'
 
-type View = 'draft' | 'trade' | 'finder' | 'stats'
+type View = 'draft' | 'trade' | 'finder' | 'stats' | 'league' | 'scoring'
 
 const navigation: {
   id: View
@@ -28,10 +32,17 @@ const navigation: {
   { id: 'trade', label: 'Trade lab', note: 'Compare assets', icon: ArrowLeftRight },
   { id: 'finder', label: 'Player finder', note: 'Search the field', icon: UserRoundSearch },
   { id: 'stats', label: 'Stats room', note: 'Ten-year archive', icon: ChartNoAxesCombined },
+  { id: 'league', label: 'League hub', note: 'Sleeper sync', icon: Users },
+  { id: 'scoring', label: 'Scoring lab', note: 'Custom points', icon: Calculator },
 ]
 
+function viewFromUrl(): View {
+  const candidate = new URLSearchParams(window.location.search).get('view')
+  return navigation.some((item) => item.id === candidate) ? (candidate as View) : 'draft'
+}
+
 function App() {
-  const [view, setView] = useState<View>('draft')
+  const [view, setView] = useState<View>(viewFromUrl)
   const [meta, setMeta] = useState<MetaResponse | null>(null)
   const [metaError, setMetaError] = useState<string | null>(null)
 
@@ -46,6 +57,21 @@ function App() {
       })
     return () => controller.abort()
   }, [])
+
+  useEffect(() => {
+    const syncView = () => setView(viewFromUrl())
+    window.addEventListener('popstate', syncView)
+    return () => window.removeEventListener('popstate', syncView)
+  }, [])
+
+  const navigate = (nextView: View) => {
+    if (nextView === view) return
+    const url = new URL(window.location.href)
+    if (nextView === 'draft') url.searchParams.delete('view')
+    else url.searchParams.set('view', nextView)
+    window.history.pushState(null, '', url)
+    setView(nextView)
+  }
 
   return (
     <div className="app-shell">
@@ -69,7 +95,8 @@ function App() {
                 type="button"
                 key={item.id}
                 className={view === item.id ? 'active' : ''}
-                onClick={() => setView(item.id)}
+                onClick={() => navigate(item.id)}
+                title={`${item.label} — ${item.note}`}
                 aria-current={view === item.id ? 'page' : undefined}
               >
                 <Icon size={18} strokeWidth={1.8} />
@@ -121,6 +148,8 @@ function App() {
           {view === 'trade' && <TradeLab />}
           {view === 'finder' && <PlayerFinder />}
           {view === 'stats' && <StatsExplorer />}
+          {view === 'league' && <LeagueHub />}
+          {view === 'scoring' && <ScoringLab />}
         </main>
 
         <footer className="app-footer">

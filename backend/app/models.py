@@ -9,7 +9,13 @@ Format = Literal[
     "dynasty",
     "dynasty-superflex",
 ]
-TradeFormat = Literal["dynasty", "dynasty-superflex"]
+TradeFormat = Literal[
+    "redraft",
+    "redraft-superflex",
+    "dynasty",
+    "dynasty-superflex",
+]
+DynastyFormat = Literal["dynasty", "dynasty-superflex"]
 
 
 class SourceInfo(BaseModel):
@@ -21,6 +27,7 @@ class SourceInfo(BaseModel):
 
 class Player(BaseModel):
     id: str
+    gsis_id: str | None
     name: str
     position: str
     team: str | None
@@ -33,6 +40,8 @@ class Player(BaseModel):
     age: float | None
     draft_year: int | None
     owned_percent: float | None
+    adp: float | None
+    adp_delta: float | None
 
 
 class PlayerPage(BaseModel):
@@ -48,8 +57,16 @@ class TradeRequest(BaseModel):
     receive: list[str] = Field(default_factory=list, max_length=8)
 
 
+class TradeAsset(BaseModel):
+    id: str
+    name: str
+    position: str  # player position, or "PICK" for draft picks
+    team: str | None
+    value: int
+
+
 class TradeSide(BaseModel):
-    players: list[Player]
+    assets: list[TradeAsset]
     total: int
 
 
@@ -59,8 +76,19 @@ class TradeResult(BaseModel):
     delta: int
     balance_percent: float
     verdict: str
+    basis: Literal["market", "rank-proxy"]
     format: TradeFormat
     updated_at: str
+
+
+class TradePick(BaseModel):
+    id: str
+    name: str
+    value: int
+
+
+class TradePicksResponse(BaseModel):
+    items: list[TradePick]
 
 
 class MetaResponse(BaseModel):

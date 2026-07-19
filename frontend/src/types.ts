@@ -4,10 +4,11 @@ export type Format =
   | 'dynasty'
   | 'dynasty-superflex'
 
-export type TradeFormat = Extract<Format, 'dynasty' | 'dynasty-superflex'>
+export type TradeFormat = Format
 
 export interface Player {
   id: string
+  gsis_id: string | null
   name: string
   position: string
   team: string | null
@@ -20,6 +21,8 @@ export interface Player {
   age: number | null
   draft_year: number | null
   owned_percent: number | null
+  adp: number | null
+  adp_delta: number | null
 }
 
 export interface PlayerPage {
@@ -43,17 +46,36 @@ export interface MetaResponse {
   sources: SourceInfo[]
 }
 
+export interface TradeAsset {
+  id: string
+  name: string
+  position: string
+  team: string | null
+  value: number
+}
+
+export interface TradePick {
+  id: string
+  name: string
+  value: number
+}
+
+export interface TradePicksResponse {
+  items: TradePick[]
+}
+
 export interface TradeResult {
-  send: { players: Player[]; total: number }
-  receive: { players: Player[]; total: number }
+  send: { assets: TradeAsset[]; total: number }
+  receive: { assets: TradeAsset[]; total: number }
   delta: number
   balance_percent: number
   verdict: string
+  basis: 'market' | 'rank-proxy'
   format: TradeFormat
   updated_at: string
 }
 
-export type BoardSort = 'rank' | 'value' | 'uncertainty'
+export type BoardSort = 'rank' | 'value' | 'uncertainty' | 'adp'
 
 
 export interface HistoricalPlayer {
@@ -161,4 +183,35 @@ export interface DataStatusResponse {
   history_start_season: number
   history_end_season: number
   datasets: DatasetStatus[]
+}
+
+export interface LeagueSummary {
+  league_id: string
+  name: string
+  season: string
+  total_rosters: number
+  roster_positions: string[]
+  scoring: Record<string, number>
+}
+
+export interface RosterPlayer {
+  sleeper_id: string
+  fp_id: string | null
+  gsis_id: string | null
+  name: string | null
+  position: string | null
+  team: string | null
+}
+
+export interface RosterEntry {
+  roster_id: number
+  owner_name: string
+  wins: number
+  losses: number
+  points_for: number
+  players: RosterPlayer[]
+}
+
+export interface RosteredResponse {
+  player_ids: string[]
 }

@@ -16,6 +16,7 @@ from app.models import (
     WeeklyPlayerStats,
 )
 from app.warehouse import (
+    CURRENT_SEASON,
     HISTORY_END_SEASON,
     HISTORY_START_SEASON,
     REPOSITORY_ROOT,
@@ -74,6 +75,17 @@ class HistoricalPlayerNotFoundError(ValueError):
 
 class HistoricalStatsStore:
     @staticmethod
+    def _player_stats_source() -> tuple[str, int]:
+        """Table expression for game logs and the last season it covers."""
+        if warehouse.has_current_dataset("current_player_stats"):
+            return (
+                "(SELECT * FROM weekly_player_stats "
+                "UNION ALL BY NAME SELECT * FROM current_player_stats)",
+                CURRENT_SEASON,
+            )
+        return "weekly_player_stats", HISTORY_END_SEASON
+
+    @staticmethod
     def _sanitize(value: Any) -> Any:
         if isinstance(value, float) and (math.isnan(value) or math.isinf(value)):
             return None
@@ -87,7 +99,8 @@ class HistoricalStatsStore:
         position: str = "ALL",
         limit: int = 50,
     ) -> HistoricalPlayerPage:
-        warehouse.sync_history()
+        warehouse.ensure_history()
+        source, end_season = self._player_stats_source()
         conditions = [
             "season_type = 'REG'",
             "position IN ('QB', 'RB', 'FB', 'WR', 'TE', 'K')",
@@ -102,7 +115,7 @@ class HistoricalStatsStore:
         where_clause = " AND ".join(conditions)
 
         total = warehouse.query(
-            f"SELECT count(DISTINCT player_id) AS total FROM weekly_player_stats WHERE {where_clause}",
+            f"SELECT count(DISTINCT player_id) AS total FROM {source} WHERE {where_clause}",
             parameters,
         )[0]["total"]
         rows = warehouse.query(
@@ -123,7 +136,7 @@ class HistoricalStatsStore:
                     + coalesce(receiving_tds, 0) + coalesce(special_teams_tds, 0)) AS BIGINT)
                     AS total_touchdowns,
                 CAST(sum(coalesce(fg_made, 0)) AS BIGINT) AS field_goals_made
-            FROM weekly_player_stats
+            FROM {source}
             WHERE {where_clause}
             GROUP BY player_id
             ORDER BY last_season DESC, total_touchdowns DESC, name
@@ -135,7 +148,7 @@ class HistoricalStatsStore:
             items=[HistoricalPlayer.model_validate(row) for row in rows],
             total=total,
             start_season=HISTORY_START_SEASON,
-            end_season=HISTORY_END_SEASON,
+            end_season=end_season,
         )
 
     def player_history(
@@ -144,7 +157,8 @@ class HistoricalStatsStore:
         season: int | None = None,
         season_type: str = "REG",
     ) -> PlayerHistoryResponse:
-        warehouse.sync_history()
+        warehouse.ensure_history()
+        source, _ = self._player_stats_source()
         conditions = ["player_id = ?", "season_type = ?"]
         parameters: list[Any] = [player_id, season_type]
         if season is not None:
@@ -152,7 +166,7 @@ class HistoricalStatsStore:
             parameters.append(season)
         rows = warehouse.query(
             f"""
-            SELECT * FROM weekly_player_stats
+            SELECT * FROM {source}
             WHERE {' AND '.join(conditions)}
             ORDER BY season DESC, week DESC
             """,
@@ -199,7 +213,7 @@ class HistoricalStatsStore:
         )
 
     def defense_summaries(self, season: int) -> DefenseSummaryPage:
-        warehouse.sync_history()
+        warehouse.ensure_history()
         rows = warehouse.query(
             """
             SELECT
@@ -229,7 +243,7 @@ class HistoricalStatsStore:
         season: int | None = None,
         season_type: str = "REG",
     ) -> DefenseHistoryResponse:
-        warehouse.sync_history()
+        warehouse.ensure_history()
         conditions = ["team = ?", "season_type = ?"]
         parameters: list[Any] = [team, season_type]
         if season is not None:

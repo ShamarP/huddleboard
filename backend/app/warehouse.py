@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import json
+import logging
 import os
 import re
+import urllib.request
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from threading import RLock
@@ -12,26 +15,52 @@ import nflreadpy as nfl
 import polars as pl
 
 
+logger = logging.getLogger("huddleboard.warehouse")
+
+
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 DATA_ROOT = Path(os.getenv("HUDDLEBOARD_DATA_DIR", REPOSITORY_ROOT / "data"))
 DYNASTY_VALUES_URL = (
     "https://raw.githubusercontent.com/dynastyprocess/data/master/"
-    "files/values-players.csv"
+    # values.csv = values-players.csv plus draft-pick rows (pos == "PICK", no fp_id)
+    "files/values.csv"
 )
-CURRENT_SEASON = datetime.now(UTC).year
+ADP_URL = (
+    "https://fantasyfootballcalculator.com/api/v1/adp/ppr?teams=12&year={season}"
+)
+ADP_POSITION_MAP = {"DEF": "DST", "PK": "K"}
+
+
+def current_nfl_season(now: datetime | None = None) -> int:
+    """NFL league year: a season keeps its label through the following February."""
+    moment = now or datetime.now(UTC)
+    return moment.year if moment.month >= 3 else moment.year - 1
+
+
+CURRENT_SEASON = current_nfl_season()
 HISTORY_START_SEASON = CURRENT_SEASON - 10
 HISTORY_END_SEASON = CURRENT_SEASON - 1
 HISTORY_SEASONS = list(range(HISTORY_START_SEASON, HISTORY_END_SEASON + 1))
 MARKET_CACHE_DURATION = timedelta(hours=6)
+CURRENT_CACHE_DURATION = timedelta(hours=6)
+HISTORICAL_DATASETS = (
+    "weekly_player_stats",
+    "weekly_team_stats",
+    "schedules",
+    "weekly_defense_stats",
+)
 
 TABLE_BY_DATASET = {
     "rankings": "rankings",
     "dynasty_values": "dynasty_values",
     "player_ids": "player_ids",
+    "adp": "adp",
     "weekly_player_stats": "weekly_player_stats",
     "weekly_team_stats": "weekly_team_stats",
     "schedules": "schedules",
     "weekly_defense_stats": "weekly_defense_stats",
+    "current_player_stats": "current_player_stats",
+    "current_schedules": "current_schedules",
 }
 
 
@@ -95,12 +124,7 @@ class LocalDataWarehouse:
 
     def sync_history(self, force: bool = False) -> list[dict[str, Any]]:
         self.initialize()
-        historical_datasets = (
-            "weekly_player_stats",
-            "weekly_team_stats",
-            "schedules",
-            "weekly_defense_stats",
-        )
+        historical_datasets = HISTORICAL_DATASETS
         if not force and all(
             self._covers_history(dataset) for dataset in historical_datasets
         ):
@@ -157,6 +181,116 @@ class LocalDataWarehouse:
                 HISTORY_END_SEASON,
             )
             return self.status()
+
+    def load_adp(self) -> pl.DataFrame | None:
+        """Composite ADP from FantasyFootballCalculator; None when unavailable."""
+        self.initialize()
+        if self._is_fresh("adp", MARKET_CACHE_DURATION):
+            return self._read_snapshot("adp")
+        with self._lock:
+            if self._is_fresh("adp", MARKET_CACHE_DURATION):
+                return self._read_snapshot("adp")
+            try:
+                request = urllib.request.Request(
+                    ADP_URL.format(season=CURRENT_SEASON),
+                    headers={"User-Agent": "huddleboard/0.2"},
+                )
+                with urllib.request.urlopen(request, timeout=30) as response:
+                    payload = json.load(response)
+                players = payload["players"]
+            except Exception:
+                if self._has_dataset("adp"):
+                    return self._read_snapshot("adp")
+                logger.warning("ADP feed unavailable and no local snapshot exists.")
+                return None
+            frame = pl.DataFrame(
+                [
+                    {
+                        "name": player["name"],
+                        "position": ADP_POSITION_MAP.get(
+                            player["position"], player["position"]
+                        ),
+                        "team": player.get("team"),
+                        "adp": float(player["adp"]),
+                        "adp_stdev": float(player.get("stdev") or 0.0),
+                        "times_drafted": int(player.get("times_drafted") or 0),
+                    }
+                    for player in players
+                ]
+            )
+            as_of = str(
+                payload.get("meta", {}).get("end_date")
+                or datetime.now(UTC).date().isoformat()
+            )
+            self._persist("adp", frame, as_of)
+            return frame
+
+    def sync_current(self, force: bool = False) -> None:
+        """Refresh in-progress season datasets; each degrades independently."""
+        self.initialize()
+        with self._lock:
+            label = str(CURRENT_SEASON)
+            if force or not self._is_fresh("current_schedules", CURRENT_CACHE_DURATION):
+                try:
+                    schedules = nfl.load_schedules([CURRENT_SEASON])
+                    self._persist(
+                        "current_schedules", schedules, label,
+                        CURRENT_SEASON, CURRENT_SEASON,
+                    )
+                except Exception:
+                    logger.warning("Current-season schedules could not be refreshed.")
+            if force or not self._is_fresh(
+                "current_player_stats", CURRENT_CACHE_DURATION
+            ):
+                try:
+                    stats = nfl.load_player_stats(
+                        [CURRENT_SEASON], summary_level="week"
+                    )
+                    if stats.height:
+                        self._persist(
+                            "current_player_stats", stats, label,
+                            CURRENT_SEASON, CURRENT_SEASON,
+                        )
+                except Exception:
+                    logger.info(
+                        "Current-season player stats are not published yet."
+                    )
+
+    def ensure_history(self) -> None:
+        """Cheap request-path guard: verify the decade is loaded, never download."""
+        self.initialize()
+        for dataset in HISTORICAL_DATASETS:
+            if not self._covers_history(dataset):
+                raise WarehouseUnavailableError(
+                    "Historical stats are still syncing in the background; "
+                    "try again shortly."
+                )
+
+    def has_dataset(self, dataset: str) -> bool:
+        return self._has_dataset(dataset)
+
+    def has_current_dataset(self, dataset: str) -> bool:
+        """Whether a live dataset belongs exactly to the active NFL season."""
+        row = self._registry_row(dataset)
+        return bool(
+            row
+            and row["min_season"] == CURRENT_SEASON
+            and row["max_season"] == CURRENT_SEASON
+            and Path(row["parquet_path"]).exists()
+        )
+
+    def refresh_all(self) -> None:
+        """Background-scheduler entrypoint; failures are logged, never raised."""
+        for step in (
+            self.load_market_data,
+            self.load_adp,
+            self.sync_history,
+            self.sync_current,
+        ):
+            try:
+                step()
+            except Exception:
+                logger.exception("Warehouse refresh step failed: %s", step.__name__)
 
     @staticmethod
     def _build_defense_stats(
@@ -253,6 +387,15 @@ class LocalDataWarehouse:
             ORDER BY dataset
             """
         )
+        rows = [
+            row
+            for row in rows
+            if not row["dataset"].startswith("current_")
+            or (
+                row["min_season"] == CURRENT_SEASON
+                and row["max_season"] == CURRENT_SEASON
+            )
+        ]
         for row in rows:
             path = Path(row["parquet_path"])
             try:
@@ -304,12 +447,22 @@ class LocalDataWarehouse:
     def _registry_row(self, dataset: str) -> dict[str, Any] | None:
         rows = self.query(
             """
-            SELECT dataset, min_season, max_season, refreshed_at, parquet_path
+            SELECT dataset, min_season, max_season, source_as_of,
+                   refreshed_at, parquet_path
             FROM dataset_registry WHERE dataset = ?
             """,
             [dataset],
         )
         return rows[0] if rows else None
+
+    def dataset_as_of(self, dataset: str) -> str | None:
+        row = self._registry_row(dataset)
+        return row["source_as_of"] if row else None
+
+    def dataset_version(self, dataset: str) -> str | None:
+        """Refresh identity for invalidating process-local derived caches."""
+        row = self._registry_row(dataset)
+        return row["refreshed_at"] if row else None
 
     def _has_dataset(self, dataset: str) -> bool:
         row = self._registry_row(dataset)

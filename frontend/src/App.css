@@ -517,6 +517,39 @@ main {
   overflow-y: auto;
 }
 
+.table-pagination {
+  min-height: 42px;
+  padding: 7px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+  font: 600 9px/1 var(--mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.table-pagination button {
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  color: var(--ink);
+  background: var(--paper);
+  font: 600 9px/1 var(--mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.table-pagination button:hover {
+  color: white;
+  border-color: var(--teal-dark);
+  background: var(--teal-dark);
+}
+
 .board-grid .player-table thead {
   position: sticky;
   top: 0;
@@ -1995,12 +2028,29 @@ main {
   .primary-nav {
     padding: 6px;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 
   .primary-nav button {
-    min-height: 50px;
+    min-height: 54px;
+    padding: 4px;
+    flex-direction: column;
+    gap: 3px;
   }
+
+  .primary-nav button span {
+    display: block;
+  }
+
+  .primary-nav button strong {
+    font-size: 8px;
+    line-height: 1.1;
+  }
+
+  .primary-nav button small {
+    display: none;
+  }
+
 
   .primary-nav button::before {
     left: 50%;
@@ -2100,6 +2150,10 @@ main {
 }
 
 @media (max-width: 560px) {
+  .primary-nav {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
   .topbar-context,
   .topbar-divider {
     display: none;
@@ -2166,6 +2220,29 @@ main {
   .player-table th:nth-child(6),
   .player-table td:nth-child(6) {
     display: none;
+  }
+
+  .board-grid .player-table .draft-column,
+  .board-grid .player-table .draft-cell {
+    position: sticky;
+    right: 34px;
+    z-index: 2;
+    background: var(--panel);
+    box-shadow: -5px 0 8px rgba(11, 31, 42, 0.06);
+  }
+
+  .board-grid .player-table th:last-child,
+  .board-grid .player-table .action-cell {
+    position: sticky;
+    right: 0;
+    z-index: 2;
+    background: var(--panel);
+  }
+
+  .board-grid .player-table thead .draft-column,
+  .board-grid .player-table thead th:last-child {
+    z-index: 4;
+    background: #f3f6f4;
   }
 
   .player-name {
@@ -2286,4 +2363,127 @@ main {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+.player-name-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.player-name-button:hover,
+.player-name-button:focus-visible {
+  color: var(--teal-dark);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.card-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 28px 16px;
+  background: rgba(11, 31, 42, 0.55);
+  backdrop-filter: blur(3px);
+}
+
+.player-card {
+  width: min(880px, 100%);
+  max-height: calc(100svh - 56px);
+  overflow-y: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: var(--short-shadow);
+}
+
+.player-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.player-card-head h2 {
+  margin: 2px 0 0;
+  color: var(--ink);
+  font: 800 30px/0.95 var(--display);
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+
+.player-card-head p {
+  margin: 7px 0 0;
+  color: var(--muted);
+  font: 500 9px/1 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.card-close {
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  background: none;
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.card-close:hover {
+  color: var(--paper);
+  background: var(--ink);
+}
+
+.player-card-body {
+  display: grid;
+  gap: 14px;
+  padding: 14px 18px 18px;
+}
+
+.player-card-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 13px;
+  color: var(--muted);
+  border: 1px dashed var(--line);
+  font: 500 11px/1.5 var(--mono);
+}
+
+.player-card-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.player-card-tally {
+  color: var(--muted);
+  font: 600 9px/1 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.adp-edge {
+  font: 700 12px/1 var(--mono);
+  color: var(--muted);
+}
+
+.adp-edge.is-value {
+  color: var(--teal-dark);
+}
+
+.adp-edge.is-reach {
+  color: #b3401f;
 }
